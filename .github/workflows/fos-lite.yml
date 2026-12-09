@@ -1,23 +1,44 @@
-name: FOS Lite Verification
+name: FOS Lite Daily Shadow
 
 on:
-  workflow_dispatch:
+  workflow_run:
+    workflows: ["Charlie Taj Rapid Screen"]
+    types: [completed]
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
-  fos-lite-test:
+  fos-daily:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main'
     runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+    timeout-minutes: 25
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
 
-      - name: Run FOS Lite tests
+      - name: Download original Rapid output
+        uses: actions/download-artifact@v4
+        with:
+          name: rapid-screen-output
+          path: rapid-input
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ github.event.workflow_run.id }}
+
+      - name: Verify FOS engine
         run: python fos_lite.py
 
+      - name: Calculate daily FOS
+        run: python fos_daily.py
+
+      - name: Publish FOS output
+        uses: actions/upload-artifact@v4
+        with:
+          name: fos-lite-output
+          path: fos-output/
+          if-no-files-found: error
